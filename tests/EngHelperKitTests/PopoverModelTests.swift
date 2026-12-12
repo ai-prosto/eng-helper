@@ -75,6 +75,28 @@ final class GatedTransport: DictionaryTransport, @unchecked Sendable {
         #expect(model.zone == .words)
     }
 
+    // The export/import result survives the close its panel causes —
+    // however that close is ordered against the result — and clears
+    // only after an open popover actually showed it.
+    @Test func testTransferMessageClearsOnlyAfterItWasDisplayed() async throws {
+        let (model, _) = makeModel(.respond(try fixture("grouped"), statusCode: 200))
+        model.input = "bank"
+        await model.submit()
+        let exportURL = root.appendingPathComponent("export.json")
+
+        model.exportVocabulary(to: exportURL)
+        #expect(model.transferMessage == "Exported 1 word")
+
+        // The panel's close — the message was never on screen yet.
+        model.popoverClosed()
+        #expect(model.transferMessage == "Exported 1 word")
+
+        // The user reopens and the row renders; the next close clears.
+        model.popoverDidDisplay()
+        model.popoverClosed()
+        #expect(model.transferMessage == nil)
+    }
+
     // BEH-16: Enter on a typed word runs the lookup, shows the card
     // and lands the entry in the store.
     @Test func testSubmitLooksUpShowsCardAndSaves() async throws {

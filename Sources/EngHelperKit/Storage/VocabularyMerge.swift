@@ -25,21 +25,21 @@ public enum VocabularyMerge {
     ) -> (entries: [VocabularyEntry], summary: MergeSummary) {
         var entries = local
         var indexByWord = Dictionary(
-            local.enumerated().map { ($0.element.word.lowercased(), $0.offset) },
+            local.enumerated().map { ($0.element.word.vocabularyKey, $0.offset) },
             uniquingKeysWith: { first, _ in first }
         )
 
         var added = 0
         var merged = 0
         for incoming in imported {
-            if let index = indexByWord[incoming.word.lowercased()] {
+            if let index = indexByWord[incoming.word.vocabularyKey] {
                 let combined = combine(local: entries[index], imported: incoming)
                 if combined != entries[index] {
                     entries[index] = combined
                     merged += 1
                 }
             } else {
-                indexByWord[incoming.word.lowercased()] = entries.count
+                indexByWord[incoming.word.vocabularyKey] = entries.count
                 entries.append(incoming)
                 added += 1
             }

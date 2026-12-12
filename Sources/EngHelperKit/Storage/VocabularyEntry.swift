@@ -109,3 +109,15 @@ public struct VocabularyEntry: Equatable, Codable, Sendable {
         Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 }
+
+extension String {
+    /// The one case-insensitive key for matching words and deduping
+    /// glosses. Every comparer (store duplicates and updates, import
+    /// merge, quiz distractors) must use this same fold: mixing
+    /// `lowercased()` with `caseInsensitiveCompare` disagrees on some
+    /// Unicode pairs (Turkish İ) and could sneak a duplicate past the
+    /// one-entry-per-word rule.
+    var vocabularyKey: String {
+        folding(options: .caseInsensitive, locale: nil)
+    }
+}

@@ -13,17 +13,20 @@ import Foundation
 public final class QuizModel: ObservableObject {
     public enum Phase: Equatable, Sendable {
         case idle
-        /// Too few words for four distinct glosses per question.
-        case unavailable
+        /// No session could start; the one-line message says whether
+        /// the vocabulary is too small or the file unreadable.
+        case unavailable(String)
         case question(QuizQuestion, index: Int, total: Int)
         case answered(QuizQuestion, index: Int, total: Int, picked: Int)
         case summary(correct: Int, wrong: Int, newlyMastered: [String])
     }
 
     @Published public private(set) var phase = Phase.idle
-    /// True while the last answer could not be written to disk — the
-    /// session keeps going, but the UI must say the progress was not
-    /// saved instead of silently pretending it was.
+    /// True once any answer in this session could not be written to
+    /// disk — the session keeps going, but the UI must say progress
+    /// was not saved instead of silently pretending it was. Sticky
+    /// until the next session: a later successful write does not
+    /// un-lose the earlier answer.
     @Published public private(set) var saveFailed = false
 
     private let store: VocabularyStore
@@ -52,15 +55,22 @@ public final class QuizModel: ObservableObject {
     }
 
     /// Builds a fresh session from the saved words. With no buildable
-    /// question the phase turns `.unavailable` and nothing starts.
+    /// question the phase turns `.unavailable` and nothing starts; an
+    /// unreadable store says so instead of posing as an empty one.
     public func start() {
-        let entries = (try? store.entries()) ?? []
+        let entries: [VocabularyEntry]
+        do {
+            entries = try store.entries()
+        } catch {
+            phase = .unavailable("The vocabulary file can't be read")
+            return
+        }
         var generator = AnyGenerator(base: rng)
         questions = QuizEngine.build(from: entries, using: &generator)
         rng = generator.base
 
         guard !questions.isEmpty else {
-            phase = .unavailable
+            phase = .unavailable("Add a few more words to build a quiz")
             return
         }
         correctCount = 0
@@ -89,9 +99,14 @@ public final class QuizModel: ObservableObject {
                 wasMastered = entry.isMastered
                 return entry.answering(correct: correct, at: now())
             }
-            saveFailed = false
-            if let updated, correct, updated.isMastered, !wasMastered {
-                newlyMastered.append(updated.word)
+            if let updated {
+                if correct, updated.isMastered, !wasMastered {
+                    newlyMastered.append(updated.word)
+                }
+            } else {
+                // The word left the store mid-session (hand-edited
+                // file, import): nothing was written.
+                saveFailed = true
             }
         } catch {
             saveFailed = true

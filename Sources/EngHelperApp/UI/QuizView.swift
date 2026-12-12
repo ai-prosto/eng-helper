@@ -15,9 +15,10 @@ struct QuizView: View {
             switch model.phase {
             case .idle:
                 idleZone
-            case .unavailable:
-                Text("Add a few more words to build a quiz.")
+            case let .unavailable(message):
+                Text(message)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 Button("Back") { model.finish() }
                     .controlSize(.small)
             case let .question(question, index, total):
@@ -31,7 +32,7 @@ struct QuizView: View {
         .onAppear {
             // "Add a few more words" must not outlive its cause: coming
             // back to the tab re-offers Start, which re-evaluates.
-            if model.phase == .unavailable {
+            if case .unavailable = model.phase {
                 model.finish()
             }
         }
@@ -134,6 +135,14 @@ struct QuizView: View {
                 .font(.headline)
             Text("\(correct) correct, \(wrong) wrong")
                 .foregroundStyle(.secondary)
+            if model.saveFailed {
+                // Enter on Next can skip the per-question warning, so
+                // the summary repeats it for the whole session.
+                Text("Some answers were not saved")
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+            }
             if !newlyMastered.isEmpty {
                 Text("Mastered: \(newlyMastered.joined(separator: ", "))")
                     .font(.callout)

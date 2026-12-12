@@ -47,11 +47,11 @@ public enum QuizEngine {
         among entries: [VocabularyEntry],
         using rng: inout some RandomNumberGenerator
     ) -> QuizQuestion? {
-        var seen: Set<String> = [entry.gloss.lowercased()]
+        var seen: Set<String> = [entry.gloss.vocabularyKey]
         var pool: [String] = []
         for other in entries
-        where other.word.caseInsensitiveCompare(entry.word) != .orderedSame {
-            guard seen.insert(other.gloss.lowercased()).inserted else { continue }
+        where other.word.vocabularyKey != entry.word.vocabularyKey {
+            guard seen.insert(other.gloss.vocabularyKey).inserted else { continue }
             pool.append(other.gloss)
         }
         guard pool.count >= optionCount - 1 else { return nil }

@@ -42,6 +42,9 @@ public final class PopoverModel: ObservableObject {
     /// One line about the last export/import; lives in the model
     /// because opening a save panel closes the transient popover.
     @Published public private(set) var transferMessage: String?
+    /// True once an open popover has actually rendered the message, so
+    /// the clear-on-close below cannot race the panel's own close.
+    private var transferMessageDisplayed = false
 
     private let service: VocabularyService
     private let store: VocabularyStore
@@ -131,10 +134,19 @@ public final class PopoverModel: ObservableObject {
         if phase == .loading {
             phase = .idle
         }
-        // An export/import panel closes the popover before its result
-        // lands, so the message survives one close and clears on the
-        // next — not days later.
-        transferMessage = nil
+        // The message clears after the user had one full open to read
+        // it — never on the close an export/import panel causes,
+        // whatever order that close and the result arrive in.
+        if transferMessageDisplayed {
+            transferMessage = nil
+            transferMessageDisplayed = false
+        }
+    }
+
+    /// The popover rendered its bottom row: whatever transfer message
+    /// is up now has been seen and may clear on the next close.
+    public func popoverDidDisplay() {
+        transferMessageDisplayed = transferMessage != nil
     }
 
     /// A tap on a saved row: reopen the stored card — no lookup, no
@@ -182,6 +194,7 @@ public final class PopoverModel: ObservableObject {
         } catch {
             transferMessage = "Export failed"
         }
+        transferMessageDisplayed = false
     }
 
     /// "Import & Merge…": merges another vocabulary file into this one
@@ -195,6 +208,7 @@ public final class PopoverModel: ObservableObject {
         } catch {
             transferMessage = "Import failed — not a vocabulary file?"
         }
+        transferMessageDisplayed = false
     }
 
     /// One short line per failure (design D-18).

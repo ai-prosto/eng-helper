@@ -74,15 +74,20 @@ import Testing
         #expect(speaker.calls == [.speak(question.word), .speak(question.word)])
     }
 
-    // Too few distinct glosses: the session never starts.
+    // Too few distinct glosses: the session never starts, and an
+    // unreadable store says so instead of posing as a small one.
     @Test func testStartWithTooFewWordsIsUnavailable() throws {
         try saveWords(3)
         let model = makeModel()
 
         model.start()
 
-        #expect(model.phase == .unavailable)
+        #expect(model.phase == .unavailable("Add a few more words to build a quiz"))
         #expect(speaker.calls.isEmpty)
+
+        try Data("not json".utf8).write(to: store.fileURL)
+        model.start()
+        #expect(model.phase == .unavailable("The vocabulary file can't be read"))
     }
 
     // A correct answer bumps the streak, stamps the review date and is
@@ -194,6 +199,29 @@ import Testing
             return
         }
         #expect(entriesChanged == 1, "the list still gets to repaint")
+    }
+
+    // update() returning nil — the quizzed word left the store behind
+    // the session's back — is a lost answer too, not a success.
+    @Test func testMissingWordMarksSaveFailed() throws {
+        try saveWords(5)
+        let model = makeModel()
+        model.start()
+        let question = try currentQuestion(model)
+        try FileManager.default.removeItem(at: store.fileURL)
+
+        model.answer(question.correctIndex)
+
+        #expect(model.saveFailed)
+
+        // And a later successful write does not un-lose it: the flag
+        // stays up for the rest of the session.
+        try saveWords(5)
+        model.next()
+        if case let .question(next, _, _) = model.phase {
+            model.answer(next.correctIndex)
+            #expect(model.saveFailed)
+        }
     }
 
     // One right, the rest wrong: the summary counts both, and finish()

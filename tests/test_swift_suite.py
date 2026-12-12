@@ -93,7 +93,9 @@ REQUIRED_TESTS = [
     "testSeededGeneratorGivesDeterministicQuiz",
     # Quiz session model
     "testHotkeyForcesWordsZone",
+    "testTransferMessageClearsOnlyAfterItWasDisplayed",
     "testFailedSaveIsSurfacedNotSwallowed",
+    "testMissingWordMarksSaveFailed",
     "testStartPresentsQuestionAndSpeaksWordOnce",
     "testStartWithTooFewWordsIsUnavailable",
     "testCorrectAnswerBumpsStreakAndPersists",

@@ -39,6 +39,9 @@ struct PopoverRootView: View {
         .onAppear {
             // Ready for typing on every open (BEH-15, design D-05).
             wordFieldFocused = model.zone == .words
+            // The transfer message has now been seen; it may clear on
+            // the next close.
+            model.popoverDidDisplay()
         }
         .onChange(of: model.zone) { _, newZone in
             wordFieldFocused = newZone == .words

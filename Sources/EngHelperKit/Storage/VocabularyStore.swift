@@ -38,7 +38,7 @@ public struct VocabularyStore: Sendable {
     public func save(_ card: WordCard, at date: Date = Date()) throws -> VocabularyEntry {
         var entries = try entries()
         if let existing = entries.first(where: {
-            $0.word.caseInsensitiveCompare(card.word) == .orderedSame
+            $0.word.vocabularyKey == card.word.vocabularyKey
         }) {
             return existing
         }
@@ -60,7 +60,7 @@ public struct VocabularyStore: Sendable {
     ) throws -> VocabularyEntry? {
         var entries = try entries()
         guard let index = entries.firstIndex(where: {
-            $0.word.caseInsensitiveCompare(word) == .orderedSame
+            $0.word.vocabularyKey == word.vocabularyKey
         }) else {
             return nil
         }

@@ -70,6 +70,36 @@ REQUIRED_TESTS = [
     "testReadAloudWithBlankTextSpeaksNothing",
     "testStaleLookupSpeaksNothing",
     "testPopoverCloseSilencesInFlightLookup",
+    # Review state and the quiz's store write path
+    "testOldFormatEntriesDecodeWithDefaults",
+    "testReviewFieldsRoundTripThroughDisk",
+    "testAnsweringBumpsResetsAndMastersAtFive",
+    "testUpdateRewritesMatchedWordKeepingDateAndOrder",
+    "testUpdateUnknownWordReturnsNilAndWritesNothing",
+    # Vocabulary merge and export/import
+    "testMergeAddsNewWordsAndCountsThem",
+    "testMergeKeepsEarliestAddedDate",
+    "testMergeMasteredBeatsStreak",
+    "testMergeTakesMaxStreakAndLatestReview",
+    "testMergeCardComesFromLaterActivity",
+    "testMergeMatchesIgnoringCaseAndSkipsIdentical",
+    "testExportedFileImportsIntoAnotherStore",
+    "testImportOfGarbageThrowsAndWritesNothing",
+    # Quiz engine
+    "testQuizTakesNewestActiveWordsUpToTen",
+    "testQuestionHasFourOptionsWithCorrectGloss",
+    "testTooFewDistinctGlossesMakesNoQuiz",
+    "testMasteredGlossesServeAsDistractors",
+    "testSeededGeneratorGivesDeterministicQuiz",
+    # Quiz session model
+    "testHotkeyForcesWordsZone",
+    "testFailedSaveIsSurfacedNotSwallowed",
+    "testStartPresentsQuestionAndSpeaksWordOnce",
+    "testStartWithTooFewWordsIsUnavailable",
+    "testCorrectAnswerBumpsStreakAndPersists",
+    "testWrongAnswerResetsStreakAndPersists",
+    "testFifthCorrectAnswerMastersWord",
+    "testSessionEndsWithSummaryCounts",
 ]
 
 

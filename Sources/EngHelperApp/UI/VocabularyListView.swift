@@ -33,8 +33,16 @@ struct VocabularyListView: View {
             onSelect(entry)
         } label: {
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.word)
-                    .fontWeight(.medium)
+                HStack(spacing: 4) {
+                    Text(entry.word)
+                        .fontWeight(.medium)
+                    if entry.isMastered {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .help("Mastered")
+                    }
+                }
                 Text(entry.gloss)
                     .font(.callout)
                     .foregroundStyle(.secondary)

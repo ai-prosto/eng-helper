@@ -49,6 +49,50 @@ public struct VocabularyStore: Sendable {
         return entry
     }
 
+    /// Rewrites the entry whose word matches (ignoring case) with the
+    /// transformed copy, keeping its position, and returns it; an
+    /// unknown word changes nothing and returns nil. This is the quiz's
+    /// write path — the word and the added date stay as they were.
+    @discardableResult
+    public func update(
+        word: String,
+        transform: (VocabularyEntry) -> VocabularyEntry
+    ) throws -> VocabularyEntry? {
+        var entries = try entries()
+        guard let index = entries.firstIndex(where: {
+            $0.word.caseInsensitiveCompare(word) == .orderedSame
+        }) else {
+            return nil
+        }
+        let updated = transform(entries[index])
+        entries[index] = updated
+        try write(entries)
+        return updated
+    }
+
+    /// Reads another vocabulary file and merges it in (rules in
+    /// `VocabularyMerge`). A file that does not decode throws before
+    /// anything is written.
+    public func importMerge(from url: URL) throws -> MergeSummary {
+        let data = try Data(contentsOf: url)
+        let imported = try Self.decoder.decode([VocabularyEntry].self, from: data)
+        let (merged, summary) = VocabularyMerge.merge(local: try entries(), imported: imported)
+        try write(merged)
+        return summary
+    }
+
+    /// Writes the whole vocabulary to the given URL in the store's own
+    /// format — the exported file is a valid import on any machine —
+    /// and returns how many entries it wrote. Decoding first means a
+    /// corrupt store fails the export instead of copying garbage.
+    @discardableResult
+    public func exportCopy(to url: URL) throws -> Int {
+        let entries = try entries()
+        let data = try Self.encoder.encode(entries)
+        try data.write(to: url, options: .atomic)
+        return entries.count
+    }
+
     private func write(_ entries: [VocabularyEntry]) throws {
         try FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),

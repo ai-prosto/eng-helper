@@ -5,19 +5,29 @@ import EngHelperKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemController: StatusItemController?
     private var model: PopoverModel?
+    private var quiz: QuizModel?
     private var hotKeyMonitor: HotKeyMonitor?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let folder = try StoragePaths.vocabularyFolder()
             let store = VocabularyStore(folderURL: folder)
+            // One speaker for both models: a new request stops whatever
+            // is still being spoken.
+            let speaker = SystemSpeaker()
             let model = PopoverModel(
                 lookup: WordLookup(),
                 store: store,
-                speaker: SystemSpeaker()
+                speaker: speaker
+            )
+            let quiz = QuizModel(
+                store: store,
+                speaker: speaker,
+                onEntriesChanged: { [weak model] in model?.refreshEntries() }
             )
             self.model = model
-            statusItemController = StatusItemController(model: model)
+            self.quiz = quiz
+            statusItemController = StatusItemController(model: model, quiz: quiz)
             hotKeyMonitor = HotKeyMonitor { [weak self] in
                 self?.handleHotkey()
             }

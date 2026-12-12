@@ -25,11 +25,23 @@ public final class PopoverModel: ObservableObject {
         case accessibilityMissing
     }
 
+    /// Which tab the popover shows. Lives here, not in the view: with
+    /// Command Line Tools only, SwiftUI's `@State` macro cannot load,
+    /// and the hotkey path needs to force the Words tab anyway.
+    public enum Zone: Equatable, Sendable {
+        case words
+        case review
+    }
+
+    @Published public var zone = Zone.words
     @Published public var input = ""
     @Published public var sentencesText = ""
     @Published public private(set) var phase = Phase.idle
     @Published public private(set) var entries: [VocabularyEntry] = []
     @Published public private(set) var showAccessibilityHint = false
+    /// One line about the last export/import; lives in the model
+    /// because opening a save panel closes the transient popover.
+    @Published public private(set) var transferMessage: String?
 
     private let service: VocabularyService
     private let store: VocabularyStore
@@ -58,6 +70,7 @@ public final class PopoverModel: ObservableObject {
         lookupGeneration += 1
         let generation = lookupGeneration
 
+        zone = .words
         phase = .loading
         do {
             let card = try await service.addWord(word)
@@ -100,8 +113,11 @@ public final class PopoverModel: ObservableObject {
 
     /// Empty field, idle phase; also invalidates anything still in
     /// flight so a stale card cannot repaint over the fresh field.
+    /// The field (and the Accessibility hint) live on the Words tab,
+    /// so the hotkey path must land there even with nothing captured.
     private func clearForTyping() {
         lookupGeneration += 1
+        zone = .words
         input = ""
         phase = .idle
     }
@@ -115,6 +131,10 @@ public final class PopoverModel: ObservableObject {
         if phase == .loading {
             phase = .idle
         }
+        // An export/import panel closes the popover before its result
+        // lands, so the message survives one close and clears on the
+        // next — not days later.
+        transferMessage = nil
     }
 
     /// A tap on a saved row: reopen the stored card — no lookup, no
@@ -151,6 +171,30 @@ public final class PopoverModel: ObservableObject {
     /// Reloads the saved list from disk, newest first.
     public func refreshEntries() {
         entries = (try? store.entries()) ?? []
+    }
+
+    /// "Export Vocabulary…": writes the whole vocabulary to the chosen
+    /// file. The result is one short line either way (design D-18).
+    public func exportVocabulary(to url: URL) {
+        do {
+            let count = try store.exportCopy(to: url)
+            transferMessage = "Exported \(count) word\(count == 1 ? "" : "s")"
+        } catch {
+            transferMessage = "Export failed"
+        }
+    }
+
+    /// "Import & Merge…": merges another vocabulary file into this one
+    /// (rules in `VocabularyMerge`) and reloads the list. A file that
+    /// does not decode changes nothing.
+    public func importVocabulary(from url: URL) {
+        do {
+            let summary = try store.importMerge(from: url)
+            refreshEntries()
+            transferMessage = "Imported \(summary.added) new, merged \(summary.merged)"
+        } catch {
+            transferMessage = "Import failed — not a vocabulary file?"
+        }
     }
 
     /// One short line per failure (design D-18).

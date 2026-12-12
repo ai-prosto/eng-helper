@@ -56,6 +56,47 @@ final class GatedTransport: DictionaryTransport, @unchecked Sendable {
         return (model, transport)
     }
 
+    // BEH-20/22: whatever the hotkey captured, it lands on the Words
+    // tab — the input field, the card and the Accessibility hint all
+    // live there, not on Review.
+    @Test func testHotkeyForcesWordsZone() async throws {
+        let (model, _) = makeModel(.respond(try fixture("grouped"), statusCode: 200))
+
+        model.zone = .review
+        await model.handleHotkey(.empty)
+        #expect(model.zone == .words)
+
+        model.zone = .review
+        await model.handleHotkey(.accessibilityMissing)
+        #expect(model.zone == .words)
+
+        model.zone = .review
+        await model.handleHotkey(.selection("bank"))
+        #expect(model.zone == .words)
+    }
+
+    // The export/import result survives the close its panel causes —
+    // however that close is ordered against the result — and clears
+    // only after an open popover actually showed it.
+    @Test func testTransferMessageClearsOnlyAfterItWasDisplayed() async throws {
+        let (model, _) = makeModel(.respond(try fixture("grouped"), statusCode: 200))
+        model.input = "bank"
+        await model.submit()
+        let exportURL = root.appendingPathComponent("export.json")
+
+        model.exportVocabulary(to: exportURL)
+        #expect(model.transferMessage == "Exported 1 word")
+
+        // The panel's close — the message was never on screen yet.
+        model.popoverClosed()
+        #expect(model.transferMessage == "Exported 1 word")
+
+        // The user reopens and the row renders; the next close clears.
+        model.popoverDidDisplay()
+        model.popoverClosed()
+        #expect(model.transferMessage == nil)
+    }
+
     // BEH-16: Enter on a typed word runs the lookup, shows the card
     // and lands the entry in the store.
     @Test func testSubmitLooksUpShowsCardAndSaves() async throws {

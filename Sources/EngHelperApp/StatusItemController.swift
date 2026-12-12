@@ -11,7 +11,7 @@ final class StatusItemController: NSObject {
     private let popover: NSPopover
     private let model: PopoverModel
 
-    init(model: PopoverModel) {
+    init(model: PopoverModel, quiz: QuizModel) {
         self.model = model
         self.statusItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.squareLength
@@ -22,7 +22,7 @@ final class StatusItemController: NSObject {
         popover.behavior = .transient
         popover.delegate = self
         popover.contentViewController = NSHostingController(
-            rootView: PopoverRootView(model: model)
+            rootView: PopoverRootView(model: model, quiz: quiz)
         )
 
         if let button = statusItem.button {

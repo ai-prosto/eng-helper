@@ -96,9 +96,13 @@ REQUIRED_TESTS = [
     "testNextTimeIsStrictlyAfterTheGivenMoment",
     "testNextTimeRollsToTomorrowAfterTheLastSlot",
     "testCustomHoursAreSorted",
+    "testInvalidHoursFallBackToDefaults",
     "testRefreshSchedulesNextSlotWithActiveCount",
+    "testRefreshCountsTheUpcomingSession",
     "testRefreshCancelsWhenNothingToReview",
+    "testRefreshCancelsWhenQuizUnbuildable",
     "testRefreshRecomputesFromTheStoreEachTime",
+    "testRefreshKeepsPendingReminderWhenStoreUnreadable",
     # Quiz session model
     "testHotkeyForcesWordsZone",
     "testTransferMessageClearsOnlyAfterItWasDisplayed",

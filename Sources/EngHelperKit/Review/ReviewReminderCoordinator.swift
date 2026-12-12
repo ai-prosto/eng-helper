@@ -5,8 +5,10 @@ import Foundation
 /// bundle), the kit and its tests only know this protocol.
 @MainActor
 public protocol ReviewReminding: AnyObject {
-    /// Asks the system once for permission to notify.
-    func requestAuthorization()
+    /// Asks the system once for permission to notify, and calls back
+    /// when a decision exists — scheduling before the grant fails
+    /// silently, so the first schedule belongs in the completion.
+    func requestAuthorization(completion: @escaping @MainActor () -> Void)
 
     /// Replaces the pending review reminder with one at `date` whose
     /// text names `dueCount` words. One reminder is pending at a time,
@@ -42,12 +44,27 @@ public final class ReviewReminderCoordinator {
     }
 
     public func refresh() {
-        let entries = (try? store.entries()) ?? []
-        let dueCount = entries.filter { !$0.isMastered }.count
-        guard dueCount > 0 else {
+        let entries: [VocabularyEntry]
+        do {
+            entries = try store.entries()
+        } catch {
+            // An unreadable store is not "nothing to review": keep
+            // whatever reminder is already pending rather than
+            // silently disabling reminders over a corrupt file.
+            return
+        }
+
+        // Remind only when tapping the notification actually yields a
+        // session: with too few distinct glosses the quiz is
+        // unbuildable, and a reminder would be a dead end. The count
+        // names the questions the session will ask, not the whole
+        // backlog.
+        var rng = SystemRandomNumberGenerator()
+        let questions = QuizEngine.build(from: entries, using: &rng)
+        guard !questions.isEmpty else {
             reminder.cancel()
             return
         }
-        reminder.schedule(at: schedule.nextTime(after: now()), dueCount: dueCount)
+        reminder.schedule(at: schedule.nextTime(after: now()), dueCount: questions.count)
     }
 }

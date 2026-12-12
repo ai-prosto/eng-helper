@@ -14,8 +14,9 @@ final class SpyReminder: ReviewReminding {
 
     private(set) var calls: [Call] = []
 
-    func requestAuthorization() {
+    func requestAuthorization(completion: @escaping @MainActor () -> Void) {
         calls.append(.authorization)
+        completion()
     }
 
     func schedule(at date: Date, dueCount: Int) {
@@ -72,6 +73,14 @@ final class SpyReminder: ReviewReminding {
         #expect(schedule.nextTime(after: date(7), calendar: calendar) == date(22))
         #expect(schedule.nextTime(after: date(23), calendar: calendar) == date(6, day: 11))
     }
+
+    // Hours outside a day are dropped; an all-invalid or empty list
+    // falls back to the defaults instead of leaving no slot to aim at.
+    @Test func testInvalidHoursFallBackToDefaults() {
+        #expect(ReviewSchedule(hours: [25, -1, 10]).hours == [10])
+        #expect(ReviewSchedule(hours: []).hours == ReviewSchedule.defaultHours)
+        #expect(ReviewSchedule(hours: [24, -5]).hours == ReviewSchedule.defaultHours)
+    }
 }
 
 @MainActor
@@ -113,20 +122,35 @@ final class SpyReminder: ReviewReminding {
         }
     }
 
-    // With active words, refresh() aims one reminder at the schedule's
-    // next slot and names how many words wait; mastered words don't
-    // count.
+    // With a quizzable vocabulary, refresh() aims one reminder at the
+    // schedule's next slot and names how many questions the session
+    // will ask; mastered words are not questions.
     @Test func testRefreshSchedulesNextSlotWithActiveCount() throws {
-        try save("bank")
-        try save("river")
+        for word in ["bank", "river", "cloud", "candle"] {
+            try save(word)
+        }
         try save("done", mastered: true)
         let coordinator = makeCoordinator()
 
         coordinator.refresh()
 
         let expected = ReviewSchedule().nextTime(after: now)
-        #expect(reminder.calls == [.schedule(expected, dueCount: 2)])
+        #expect(reminder.calls == [.schedule(expected, dueCount: 4)])
         #expect(expected > now)
+    }
+
+    // The count is the upcoming session, not the whole backlog: it
+    // caps at the quiz's session size.
+    @Test func testRefreshCountsTheUpcomingSession() throws {
+        for index in 1...12 {
+            try save("word\(index)")
+        }
+        let coordinator = makeCoordinator()
+
+        coordinator.refresh()
+
+        let expected = ReviewSchedule().nextTime(after: now)
+        #expect(reminder.calls == [.schedule(expected, dueCount: QuizEngine.sessionSize)])
     }
 
     // Nothing to review — an empty store, or every word mastered —
@@ -141,20 +165,51 @@ final class SpyReminder: ReviewReminding {
         #expect(reminder.calls == [.cancel, .cancel])
     }
 
-    // Each refresh replaces the aim — the coordinator always schedules
-    // from the current store state.
-    @Test func testRefreshRecomputesFromTheStoreEachTime() throws {
+    // Too few distinct glosses for a question: a reminder would open a
+    // dead-end "add more words" screen, so none is scheduled.
+    @Test func testRefreshCancelsWhenQuizUnbuildable() throws {
         try save("bank")
+        try save("river")
+        try save("done", mastered: true)
         let coordinator = makeCoordinator()
 
         coordinator.refresh()
-        try save("river")
+
+        #expect(reminder.calls == [.cancel])
+    }
+
+    // Each refresh replaces the aim — the coordinator always schedules
+    // from the current store state.
+    @Test func testRefreshRecomputesFromTheStoreEachTime() throws {
+        for word in ["bank", "river", "cloud", "candle"] {
+            try save(word)
+        }
+        let coordinator = makeCoordinator()
+
+        coordinator.refresh()
+        try save("anchor")
         coordinator.refresh()
 
         let expected = ReviewSchedule().nextTime(after: now)
         #expect(reminder.calls == [
-            .schedule(expected, dueCount: 1),
-            .schedule(expected, dueCount: 2),
+            .schedule(expected, dueCount: 4),
+            .schedule(expected, dueCount: 5),
         ])
+    }
+
+    // A store that fails to read keeps the pending reminder: a corrupt
+    // file must not silently disable reminders.
+    @Test func testRefreshKeepsPendingReminderWhenStoreUnreadable() throws {
+        for word in ["bank", "river", "cloud", "candle"] {
+            try save(word)
+        }
+        let coordinator = makeCoordinator()
+        coordinator.refresh()
+
+        try Data("not json".utf8).write(to: store.fileURL)
+        coordinator.refresh()
+
+        let expected = ReviewSchedule().nextTime(after: now)
+        #expect(reminder.calls == [.schedule(expected, dueCount: 4)])
     }
 }

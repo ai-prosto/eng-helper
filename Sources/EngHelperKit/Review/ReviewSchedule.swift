@@ -8,8 +8,11 @@ public struct ReviewSchedule: Equatable, Sendable {
 
     public let hours: [Int]
 
+    /// Hours outside 0...23 are dropped; an empty result falls back to
+    /// the defaults, so `nextTime` always has a real slot to aim at.
     public init(hours: [Int] = ReviewSchedule.defaultHours) {
-        self.hours = hours.sorted()
+        let valid = hours.filter { (0...23).contains($0) }.sorted()
+        self.hours = valid.isEmpty ? ReviewSchedule.defaultHours : valid
     }
 
     /// The first scheduled time strictly after `date`: the next slot

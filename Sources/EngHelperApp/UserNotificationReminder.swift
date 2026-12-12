@@ -1,5 +1,6 @@
 import EngHelperKit
 import UserNotifications
+import os
 
 /// `ReviewReminding` on top of `UNUserNotificationCenter`. Lives in the
 /// app target because the notification center requires a real bundle:
@@ -14,9 +15,15 @@ final class UserNotificationReminder: ReviewReminding {
     static let requestIdentifier = "review-reminder"
 
     private let center = UNUserNotificationCenter.current()
+    private let logger = Logger(subsystem: "EngHelper", category: "reminder")
 
-    func requestAuthorization() {
-        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    func requestAuthorization(completion: @escaping @MainActor () -> Void) {
+        center.requestAuthorization(options: [.alert, .sound]) { _, error in
+            if let error {
+                self.logger.error("authorization failed: \(error.localizedDescription)")
+            }
+            Task { @MainActor in completion() }
+        }
     }
 
     func schedule(at date: Date, dueCount: Int) {
@@ -35,7 +42,11 @@ final class UserNotificationReminder: ReviewReminding {
             content: content,
             trigger: trigger
         )
-        center.add(request)
+        center.add(request) { error in
+            if let error {
+                self.logger.error("scheduling failed: \(error.localizedDescription)")
+            }
+        }
     }
 
     func cancel() {

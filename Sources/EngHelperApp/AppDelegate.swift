@@ -10,6 +10,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyMonitor: HotKeyMonitor?
     private var reminderCoordinator: ReviewReminderCoordinator?
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // The notification delegate must be in place before launching
+        // finishes, or a tap that launches the app can be dropped. The
+        // center traps without a real bundle (bare `swift run`).
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        UNUserNotificationCenter.current().delegate = self
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let folder = try StoragePaths.vocabularyFolder()
@@ -62,15 +70,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard Bundle.main.bundleIdentifier != nil else { return }
 
         let reminder = UserNotificationReminder()
-        reminder.requestAuthorization()
         let coordinator = ReviewReminderCoordinator(store: store, reminder: reminder)
         reminderCoordinator = coordinator
 
-        UNUserNotificationCenter.current().delegate = self
         statusItemController?.onPopoverClosed = { [weak coordinator] in
             coordinator?.refresh()
         }
-        coordinator.refresh()
+        // The first schedule waits for the authorization decision:
+        // scheduling while the dialog is still up fails silently.
+        reminder.requestAuthorization { [weak coordinator] in
+            coordinator?.refresh()
+        }
     }
 
     /// A tap on the reminder: open the popover on the Review tab with
@@ -108,10 +118,12 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        // The handler must run whatever happens to self, or the system
+        // flags the app and may throttle its notifications.
+        completionHandler()
         Task { @MainActor [weak self] in
             self?.openReview()
             self?.reminderCoordinator?.refresh()
-            completionHandler()
         }
     }
 }

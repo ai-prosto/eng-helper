@@ -22,6 +22,9 @@ a simple streak-based repetition routine.
 ### Read sentences aloud
 - Select text in **any** app and press `⌥⇧S` — it is read aloud on the
   spot, without opening the popover. Nothing is saved.
+- Or right-click the selection → **Services → Speak with EngHelper** —
+  the same speech without the hotkey, and it needs no Accessibility
+  grant (the system passes the text itself).
 - Or paste 1–4 sentences into the popover's sentences field and have
   them read aloud with the system voice.
 - Tip: download a premium English voice (e.g. *Zoe*, *Evan*) in
@@ -131,7 +134,7 @@ explicitly. Manual checklists for the UI-only behaviours live in
 3. ~~Quiz engine and repetition rules~~ ✅
 4. ~~Vocabulary export / import with merge~~ ✅
 5. ~~Scheduled review notifications (3×/day, missed sessions collapse)~~ ✅
-6. ~~`⌥⇧S` hotkey to speak selected text~~ ✅ (Services menu item still open)
+6. ~~`⌥⇧S` hotkey and Services menu item to speak selected text~~ ✅
 7. LLM-generated distractors for small vocabularies; richer glosses
 8. Settings (hotkeys, voice, review times, quiz size); stats view
 

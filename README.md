@@ -20,8 +20,10 @@ a simple streak-based repetition routine.
   offline, straight from disk.
 
 ### Read sentences aloud
-- Paste 1–4 sentences into the popover's sentences field and have them
-  read aloud with the system voice. Nothing is saved.
+- Select text in **any** app and press `⌥⇧S` — it is read aloud on the
+  spot, without opening the popover. Nothing is saved.
+- Or paste 1–4 sentences into the popover's sentences field and have
+  them read aloud with the system voice.
 - Tip: download a premium English voice (e.g. *Zoe*, *Evan*) in
   *System Settings → Accessibility → Spoken Content* for better quality.
 
@@ -129,7 +131,7 @@ explicitly. Manual checklists for the UI-only behaviours live in
 3. ~~Quiz engine and repetition rules~~ ✅
 4. ~~Vocabulary export / import with merge~~ ✅
 5. ~~Scheduled review notifications (3×/day, missed sessions collapse)~~ ✅
-6. `⌥⇧S` hotkey + Services menu item to speak selected text
+6. ~~`⌥⇧S` hotkey to speak selected text~~ ✅ (Services menu item still open)
 7. LLM-generated distractors for small vocabularies; richer glosses
 8. Settings (hotkeys, voice, review times, quiz size); stats view
 

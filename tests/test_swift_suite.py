@@ -68,6 +68,8 @@ REQUIRED_TESTS = [
     "testReplaySpeaksWordAgainPerPress",
     "testReadAloudSpeaksAllSentencesAndSavesNothing",
     "testReadAloudWithBlankTextSpeaksNothing",
+    "testSpeakSelectionSpeaksSentencesAndSavesNothing",
+    "testSpeakSelectionWithBlankTextSpeaksNothing",
     "testStaleLookupSpeaksNothing",
     "testPopoverCloseSilencesInFlightLookup",
     # Review state and the quiz's store write path

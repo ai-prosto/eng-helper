@@ -177,4 +177,30 @@ final class SpySpeaker: Speaking {
 
         #expect(speaker.calls.isEmpty)
     }
+
+    // Option+Shift+S: the captured selection is spoken sentence by
+    // sentence, and nothing is looked up or saved — the popover state
+    // is untouched.
+    @Test func testSpeakSelectionSpeaksSentencesAndSavesNothing() throws {
+        let model = makeModel(.fail(URLError(.badURL)))
+
+        model.speakSelection("The rain had stopped. A door opened somewhere.")
+
+        #expect(speaker.calls == [.sequence([
+            "The rain had stopped.",
+            "A door opened somewhere.",
+        ])])
+        #expect(model.phase == .idle)
+        #expect(try store.entries().isEmpty)
+        #expect(FileManager.default.fileExists(atPath: store.fileURL.path) == false)
+    }
+
+    // A blank or whitespace selection enqueues nothing.
+    @Test func testSpeakSelectionWithBlankTextSpeaksNothing() {
+        let model = makeModel(.fail(URLError(.badURL)))
+
+        model.speakSelection("  \n\t")
+
+        #expect(speaker.calls.isEmpty)
+    }
 }

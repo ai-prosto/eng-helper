@@ -175,7 +175,17 @@ public final class PopoverModel: ObservableObject {
     /// speak it sentence after sentence to the end (BEH-26, design
     /// D-13). This path never reaches the store.
     public func readSentencesAloud() {
-        let sentences = SentenceSplitter.split(sentencesText)
+        speak(text: sentencesText)
+    }
+
+    /// Option+Shift+S: read the captured selection aloud right where
+    /// the user is — no popover, no lookup, no save.
+    public func speakSelection(_ text: String) {
+        speak(text: text)
+    }
+
+    private func speak(text: String) {
+        let sentences = SentenceSplitter.split(text)
         guard !sentences.isEmpty else { return }
         speaker?.speakSequence(sentences)
     }

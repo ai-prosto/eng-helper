@@ -1,17 +1,34 @@
 import Carbon.HIToolbox
 import os
 
-/// System-wide Option+Shift+D through Carbon's `RegisterEventHotKey`
-/// (design D-06): it fires no matter which app is frontmost (BEH-21)
-/// and, unlike a CGEvent tap, needs no permission of its own.
+/// System-wide Option+Shift hotkeys through Carbon's
+/// `RegisterEventHotKey` (design D-06): they fire no matter which app
+/// is frontmost (BEH-21) and, unlike a CGEvent tap, need no permission
+/// of their own. One monitor registers every hotkey and dispatches by
+/// the id Carbon hands back.
 @MainActor
 final class HotKeyMonitor {
-    private var hotKeyRef: EventHotKeyRef?
-    private var eventHandler: EventHandlerRef?
-    private let handler: () -> Void
+    /// One Option+Shift+key binding.
+    struct HotKey {
+        let keyCode: UInt32
+        let handler: () -> Void
 
-    init(handler: @escaping () -> Void) {
-        self.handler = handler
+        init(keyCode: UInt32, handler: @escaping () -> Void) {
+            self.keyCode = keyCode
+            self.handler = handler
+        }
+    }
+
+    private var hotKeyRefs: [EventHotKeyRef] = []
+    private var eventHandler: EventHandlerRef?
+    private let handlers: [UInt32: () -> Void]
+
+    init(hotKeys: [HotKey]) {
+        var handlers: [UInt32: () -> Void] = [:]
+        for (index, hotKey) in hotKeys.enumerated() {
+            handlers[UInt32(index + 1)] = hotKey.handler
+        }
+        self.handlers = handlers
 
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
@@ -21,13 +38,23 @@ final class HotKeyMonitor {
         // the dispatcher target delivers on the main thread.
         let installStatus = InstallEventHandler(
             GetEventDispatcherTarget(),
-            { _, _, userData in
-                guard let userData else { return noErr }
+            { _, event, userData in
+                guard let userData, let event else { return noErr }
+                var hotKeyID = EventHotKeyID()
+                GetEventParameter(
+                    event,
+                    EventParamName(kEventParamDirectObject),
+                    EventParamType(typeEventHotKeyID),
+                    nil,
+                    MemoryLayout<EventHotKeyID>.size,
+                    nil,
+                    &hotKeyID
+                )
                 let monitor = Unmanaged<HotKeyMonitor>
                     .fromOpaque(userData)
                     .takeUnretainedValue()
                 MainActor.assumeIsolated {
-                    monitor.handler()
+                    monitor.handlers[hotKeyID.id]?()
                 }
                 return noErr
             },
@@ -36,33 +63,43 @@ final class HotKeyMonitor {
             Unmanaged.passUnretained(self).toOpaque(),
             &eventHandler
         )
+        if installStatus != noErr {
+            Self.logger.error("Hotkey handler install failed: \(installStatus)")
+        }
 
-        let hotKeyID = EventHotKeyID(signature: Self.signature, id: 1)
-        let registerStatus = RegisterEventHotKey(
-            UInt32(kVK_ANSI_D),
-            UInt32(optionKey | shiftKey),
-            hotKeyID,
-            GetEventDispatcherTarget(),
-            0,
-            &hotKeyRef
-        )
-        // A conflict (another app owns Option+Shift+D) would otherwise
-        // leave the hotkey silently dead.
-        if installStatus != noErr || registerStatus != noErr {
-            Logger(subsystem: "EngHelper", category: "hotkey").error(
-                "Hotkey registration failed: install=\(installStatus), register=\(registerStatus)"
+        for (index, hotKey) in hotKeys.enumerated() {
+            let hotKeyID = EventHotKeyID(signature: Self.signature, id: UInt32(index + 1))
+            var ref: EventHotKeyRef?
+            let registerStatus = RegisterEventHotKey(
+                hotKey.keyCode,
+                UInt32(optionKey | shiftKey),
+                hotKeyID,
+                GetEventDispatcherTarget(),
+                0,
+                &ref
             )
+            if let ref, registerStatus == noErr {
+                hotKeyRefs.append(ref)
+            } else {
+                // A conflict (another app owns the combination) would
+                // otherwise leave the hotkey silently dead.
+                Self.logger.error(
+                    "Hotkey registration failed for key \(hotKey.keyCode): \(registerStatus)"
+                )
+            }
         }
     }
 
     deinit {
-        if let hotKeyRef {
+        for hotKeyRef in hotKeyRefs {
             UnregisterEventHotKey(hotKeyRef)
         }
         if let eventHandler {
             RemoveEventHandler(eventHandler)
         }
     }
+
+    private static let logger = Logger(subsystem: "EngHelper", category: "hotkey")
 
     private static let signature: OSType = {
         var value: OSType = 0

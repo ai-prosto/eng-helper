@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import EngHelperKit
 import UserNotifications
 
@@ -38,9 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.model = model
             self.quiz = quiz
             statusItemController = StatusItemController(model: model, quiz: quiz)
-            hotKeyMonitor = HotKeyMonitor { [weak self] in
-                self?.handleHotkey()
-            }
+            hotKeyMonitor = HotKeyMonitor(hotKeys: [
+                HotKeyMonitor.HotKey(keyCode: UInt32(kVK_ANSI_D)) { [weak self] in
+                    self?.handleLookupHotkey()
+                },
+                HotKeyMonitor.HotKey(keyCode: UInt32(kVK_ANSI_S)) { [weak self] in
+                    self?.handleSpeakHotkey()
+                },
+            ])
             setUpReviewReminders(store: store)
         } catch {
             // An .accessory app is never active at launch; without
@@ -54,11 +60,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Option+Shift+D (BEH-20, BEH-21): the selection is read before
     /// the popover opens — it belongs to the app that is frontmost at
     /// the keystroke, and `show()` activates EngHelper.
-    private func handleHotkey() {
+    private func handleLookupHotkey() {
         guard let model, let statusItemController else { return }
         let capture = SelectionReader.capture()
         statusItemController.show()
         Task { await model.handleHotkey(capture) }
+    }
+
+    /// Option+Shift+S: speak the selection where the user is — the
+    /// popover stays closed and the frontmost app keeps focus. With
+    /// nothing selected there is nothing to speak; a missing
+    /// Accessibility grant opens the popover with its one-line hint,
+    /// or the failure would be silent.
+    private func handleSpeakHotkey() {
+        guard let model, let statusItemController else { return }
+        switch SelectionReader.capture() {
+        case let .selection(text):
+            model.speakSelection(text)
+        case .empty:
+            break
+        case .accessibilityMissing:
+            statusItemController.show()
+            Task { await model.handleHotkey(.accessibilityMissing) }
+        }
     }
 
     /// Review reminders need `UNUserNotificationCenter`, which traps

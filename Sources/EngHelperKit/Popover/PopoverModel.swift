@@ -45,6 +45,9 @@ public final class PopoverModel: ObservableObject {
     /// True once an open popover has actually rendered the message, so
     /// the clear-on-close below cannot race the panel's own close.
     private var transferMessageDisplayed = false
+    /// Fires with the saved word after every successful lookup save —
+    /// the distractor generation hook. Set by the app, not the views.
+    public var onEntrySaved: ((String) -> Void)?
 
     private let service: VocabularyService
     private let store: VocabularyStore
@@ -78,6 +81,9 @@ public final class PopoverModel: ObservableObject {
         do {
             let card = try await service.addWord(word)
             refreshEntries()
+            // The save happened whether or not this lookup is still
+            // the newest, so the hook fires before the staleness guard.
+            onEntrySaved?(card.word)
             guard generation == lookupGeneration else { return }
             present(card)
         } catch is CancellationError {

@@ -40,8 +40,13 @@ a simple streak-based repetition routine.
   added active words — with or without the reminder.
 - Each question shows a word (spoken aloud, replayable) and **4 glosses**;
   pick the right one. Wrong options are glosses of other words in your
-  own vocabulary, so you need a handful of saved words before the first
-  quiz.
+  own vocabulary, topped up with **LLM-generated distractors** so even
+  a vocabulary of one word is quizzable.
+- Distractors are generated in the background by the Claude Code CLI
+  (`claude -p`, your Claude subscription — no API key): a new word gets
+  its three wrong glosses right after it is saved, and each launch tops
+  up a few words that have none yet. Without the CLI installed the
+  feature is simply off and the quiz works from your own glosses alone.
 - Every answer is saved immediately — closing the popover mid-session
   loses nothing.
 
@@ -81,12 +86,14 @@ pretty-printed array of entries:
   "meanings" : [ { "partOfSpeech" : "noun", "definitions" : [ … ] } ],
   "addedAt" : "2026-11-18T12:00:00Z",
   "streak" : 2,
-  "lastReviewedAt" : "2026-12-12T09:00:00Z"
+  "lastReviewedAt" : "2026-12-12T09:00:00Z",
+  "llmDistractors" : [ "a small sailing boat", … ]
 }
 ```
 
 `streak`, `masteredAt` and `lastReviewedAt` are the quiz's review
-state; files written before the quiz existed load fine without them.
+state; `llmDistractors` holds the generated wrong glosses. Files
+written before these fields existed load fine without them.
 
 ## Architecture
 
@@ -135,7 +142,10 @@ explicitly. Manual checklists for the UI-only behaviours live in
 4. ~~Vocabulary export / import with merge~~ ✅
 5. ~~Scheduled review notifications (3×/day, missed sessions collapse)~~ ✅
 6. ~~`⌥⇧S` hotkey and Services menu item to speak selected text~~ ✅
-7. LLM-generated distractors for small vocabularies; richer glosses
+7. ~~LLM-generated distractors for small vocabularies~~ ✅ (via the
+   Claude Code CLI; an alternative `DistractorGenerating` implementation
+   over the Claude API with a key stored in Application Support is
+   planned for machines without Claude Code)
 8. Settings (hotkeys, voice, review times, quiz size); stats view
 
 ## License

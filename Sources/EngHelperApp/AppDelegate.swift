@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var quiz: QuizModel?
     private var hotKeyMonitor: HotKeyMonitor?
     private var reminderCoordinator: ReviewReminderCoordinator?
+    private var distractorCoordinator: DistractorCoordinator?
     // `NSApp.servicesProvider` does not retain its provider.
     private var speakService: SpeakSelectionService?
 
@@ -51,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ])
             setUpSpeakService(model: model)
             setUpReviewReminders(store: store)
+            setUpDistractors(store: store, model: model)
         } catch {
             // An .accessory app is never active at launch; without
             // this the alert can open behind other apps.
@@ -129,6 +131,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // scheduling while the dialog is still up fails silently.
         reminder.requestAuthorization { [weak coordinator] in
             coordinator?.refresh()
+        }
+    }
+
+    /// Quiz distractors from the Claude Code CLI (roadmap item 7): a
+    /// saved word gets its wrong glosses generated in the background,
+    /// and a launch tops up words that have none. The CLI check spawns
+    /// a login shell, so it runs off the launch path; without the CLI
+    /// the feature stays off. A fresh set can make the quiz buildable,
+    /// so the reminder re-aims too.
+    private func setUpDistractors(store: VocabularyStore, model: PopoverModel) {
+        Task { [weak self] in
+            let generator = await Task.detached {
+                ClaudeCLIDistractorGenerator()
+            }.value
+            guard let self, let generator else { return }
+
+            let coordinator = DistractorCoordinator(
+                store: store,
+                generator: generator,
+                onEntriesChanged: { [weak self, weak model] in
+                    model?.refreshEntries()
+                    self?.reminderCoordinator?.refresh()
+                }
+            )
+            self.distractorCoordinator = coordinator
+            model.onEntrySaved = { [weak coordinator] word in
+                coordinator?.ensure(word: word)
+            }
+            coordinator.backfill()
         }
     }
 

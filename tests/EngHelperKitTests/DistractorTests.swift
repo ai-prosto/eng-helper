@@ -13,11 +13,23 @@ final class FakeDistractorGenerator: DistractorGenerating, @unchecked Sendable {
     private let behaviour: Behaviour
     private let lock = NSLock()
     private var _requestedWords: [String] = []
+    private var _active = 0
+    private var _maxActive = 0
+    /// Runs inside each request, before it returns — lets a test
+    /// change the store mid-flight.
+    var beforeReturn: (@Sendable () async -> Void)?
 
     var requestedWords: [String] {
         lock.lock()
         defer { lock.unlock() }
         return _requestedWords
+    }
+
+    /// The most requests ever in flight at once.
+    var maxActive: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _maxActive
     }
 
     init(_ behaviour: Behaviour) {
@@ -27,7 +39,18 @@ final class FakeDistractorGenerator: DistractorGenerating, @unchecked Sendable {
     func distractors(word: String, gloss: String) async throws -> [String] {
         lock.lock()
         _requestedWords.append(word)
+        _active += 1
+        _maxActive = max(_maxActive, _active)
         lock.unlock()
+        defer {
+            lock.lock()
+            _active -= 1
+            lock.unlock()
+        }
+        // Let concurrently started requests overlap before returning,
+        // so maxActive observes real concurrency.
+        await Task.yield()
+        await beforeReturn?()
         switch behaviour {
         case let .respond(distractors): return distractors
         case .fail: throw URLError(.notConnectedToInternet)
@@ -125,11 +148,13 @@ final class FakeDistractorGenerator: DistractorGenerating, @unchecked Sendable {
         #expect(changed == 1)
     }
 
-    // Words that already have distractors, mastered words and unknown
+    // Words that already have a full set, mastered words and unknown
     // words start no generation.
     @Test func testEnsureSkipsFilledMasteredAndUnknown() async throws {
         try store.save(makeCard("filled"), at: Date(timeIntervalSince1970: 1_700_000_000))
-        _ = try store.update(word: "filled") { $0.withLLMDistractors(["Wrong a."]) }
+        _ = try store.update(word: "filled") {
+            $0.withLLMDistractors(["Wrong a.", "Wrong b.", "Wrong c."])
+        }
         try store.save(makeCard("done"), at: Date(timeIntervalSince1970: 1_700_000_100))
         _ = try store.update(word: "done") { entry in
             var entry = entry
@@ -182,7 +207,9 @@ final class FakeDistractorGenerator: DistractorGenerating, @unchecked Sendable {
                 at: Date(timeIntervalSince1970: 1_700_000_000 + Double(index))
             )
         }
-        _ = try store.update(word: "word1") { $0.withLLMDistractors(["Wrong a."]) }
+        _ = try store.update(word: "word1") {
+            $0.withLLMDistractors(["Wrong a.", "Wrong b.", "Wrong c."])
+        }
         let generator = FakeDistractorGenerator(.respond(["Wrong a.", "Wrong b.", "Wrong c."]))
         let coordinator = DistractorCoordinator(store: store, generator: generator)
 
@@ -192,5 +219,88 @@ final class FakeDistractorGenerator: DistractorGenerating, @unchecked Sendable {
         let requested = Set(generator.requestedWords)
         #expect(generator.requestedWords.count == DistractorCoordinator.backfillLimit)
         #expect(!requested.contains("word1"))
+        #expect(generator.maxActive <= DistractorCoordinator.maxConcurrent)
+    }
+
+    // A partial set is a failure, not a result: nothing is persisted,
+    // so the word stays eligible for the next backfill instead of
+    // being stuck below the three the quiz needs.
+    @Test func testPartialDistractorSetIsNotPersisted() async throws {
+        try store.save(makeCard("bank"), at: Date(timeIntervalSince1970: 1_700_000_000))
+        var changed = 0
+        let coordinator = DistractorCoordinator(
+            store: store,
+            generator: FakeDistractorGenerator(.respond(["Wrong a.", "Wrong b."])),
+            onEntriesChanged: { changed += 1 }
+        )
+
+        coordinator.ensure(word: "bank")
+        await coordinator.waitForIdle()
+
+        let entry = try #require(try store.entries().first)
+        #expect(entry.llmDistractors.isEmpty)
+        #expect(changed == 0)
+
+        // Still eligible: a later ensure generates again.
+        coordinator.ensure(word: "bank")
+        await coordinator.waitForIdle()
+    }
+
+    // Distractors generated against a gloss that an import replaced
+    // mid-flight are dropped — they could contradict or duplicate the
+    // new gloss.
+    @Test func testStaleGlossGenerationIsDropped() async throws {
+        try store.save(makeCard("pitch"), at: Date(timeIntervalSince1970: 1_700_000_000))
+        let generator = FakeDistractorGenerator(.respond(["Wrong a.", "Wrong b.", "Wrong c."]))
+        var changed = 0
+        let coordinator = DistractorCoordinator(
+            store: store,
+            generator: generator,
+            onEntriesChanged: { changed += 1 }
+        )
+        let store = self.store
+        generator.beforeReturn = { @MainActor in
+            // An import replaces the gloss while the request runs.
+            _ = try? store.update(word: "pitch") { current in
+                VocabularyEntry(
+                    word: current.word,
+                    ipa: current.ipa,
+                    gloss: "Black tar.",
+                    meanings: current.meanings,
+                    addedAt: current.addedAt
+                )
+            }
+        }
+
+        coordinator.ensure(word: "pitch")
+        await coordinator.waitForIdle()
+
+        let entry = try #require(try store.entries().first)
+        #expect(entry.gloss == "Black tar.")
+        #expect(entry.llmDistractors.isEmpty)
+        #expect(changed == 0)
+    }
+
+    // More requests than the concurrency cap queue up and still all
+    // run, never more than the cap at once.
+    @Test func testGenerationsRunCappedButAllComplete() async throws {
+        for index in 1...5 {
+            try store.save(
+                makeCard("word\(index)"),
+                at: Date(timeIntervalSince1970: 1_700_000_000 + Double(index))
+            )
+        }
+        let generator = FakeDistractorGenerator(.respond(["Wrong a.", "Wrong b.", "Wrong c."]))
+        let coordinator = DistractorCoordinator(store: store, generator: generator)
+
+        for index in 1...5 {
+            coordinator.ensure(word: "word\(index)")
+        }
+        await coordinator.waitForIdle()
+
+        #expect(Set(generator.requestedWords).count == 5)
+        #expect(generator.maxActive <= DistractorCoordinator.maxConcurrent)
+        let entries = try store.entries()
+        #expect(entries.allSatisfy { $0.llmDistractors.count == 3 })
     }
 }

@@ -107,6 +107,9 @@ REQUIRED_TESTS = [
     "testEnsureSkipsFilledMasteredAndUnknown",
     "testFailedGenerationLeavesEntryEmpty",
     "testBackfillTopsUpOnlyActiveEmptyWords",
+    "testPartialDistractorSetIsNotPersisted",
+    "testStaleGlossGenerationIsDropped",
+    "testGenerationsRunCappedButAllComplete",
     # Review reminders
     "testNextTimeIsTheUpcomingSlotToday",
     "testNextTimeIsStrictlyAfterTheGivenMoment",

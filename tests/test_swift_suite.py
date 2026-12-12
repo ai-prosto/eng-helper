@@ -91,6 +91,18 @@ REQUIRED_TESTS = [
     "testTooFewDistinctGlossesMakesNoQuiz",
     "testMasteredGlossesServeAsDistractors",
     "testSeededGeneratorGivesDeterministicQuiz",
+    # Review reminders
+    "testNextTimeIsTheUpcomingSlotToday",
+    "testNextTimeIsStrictlyAfterTheGivenMoment",
+    "testNextTimeRollsToTomorrowAfterTheLastSlot",
+    "testCustomHoursAreSorted",
+    "testInvalidHoursFallBackToDefaults",
+    "testRefreshSchedulesNextSlotWithActiveCount",
+    "testRefreshCountsTheUpcomingSession",
+    "testRefreshCancelsWhenNothingToReview",
+    "testRefreshCancelsWhenQuizUnbuildable",
+    "testRefreshRecomputesFromTheStoreEachTime",
+    "testRefreshKeepsPendingReminderWhenStoreUnreadable",
     # Quiz session model
     "testHotkeyForcesWordsZone",
     "testTransferMessageClearsOnlyAfterItWasDisplayed",

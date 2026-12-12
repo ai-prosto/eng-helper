@@ -39,9 +39,10 @@ final class HotKeyMonitor {
         let installStatus = InstallEventHandler(
             GetEventDispatcherTarget(),
             { _, event, userData in
-                guard let userData, let event else { return noErr }
+                let notHandled = OSStatus(eventNotHandledErr)
+                guard let userData, let event else { return notHandled }
                 var hotKeyID = EventHotKeyID()
-                GetEventParameter(
+                let readStatus = GetEventParameter(
                     event,
                     EventParamName(kEventParamDirectObject),
                     EventParamType(typeEventHotKeyID),
@@ -50,21 +51,34 @@ final class HotKeyMonitor {
                     nil,
                     &hotKeyID
                 )
+                // An unread id, another app's signature or an unknown
+                // id is not ours to swallow: let Carbon pass the event
+                // on instead of claiming it handled.
+                guard readStatus == noErr, hotKeyID.signature == HotKeyMonitor.signature else {
+                    return notHandled
+                }
                 let monitor = Unmanaged<HotKeyMonitor>
                     .fromOpaque(userData)
                     .takeUnretainedValue()
-                MainActor.assumeIsolated {
-                    monitor.handlers[hotKeyID.id]?()
+                return MainActor.assumeIsolated {
+                    guard let handler = monitor.handlers[hotKeyID.id] else {
+                        return notHandled
+                    }
+                    handler()
+                    return noErr
                 }
-                return noErr
             },
             1,
             &eventType,
             Unmanaged.passUnretained(self).toOpaque(),
             &eventHandler
         )
-        if installStatus != noErr {
+        // Registering hotkeys whose events nobody delivers would steal
+        // the combinations system-wide while doing nothing — without a
+        // handler, register none.
+        guard installStatus == noErr else {
             Self.logger.error("Hotkey handler install failed: \(installStatus)")
+            return
         }
 
         for (index, hotKey) in hotKeys.enumerated() {

@@ -78,7 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case let .selection(text):
             model.speakSelection(text)
         case .empty:
-            break
+            // An empty capture is also what a blocked synthetic copy
+            // yields, so silence would look like a dead hotkey: one
+            // beep says "heard you, got no text".
+            NSSound.beep()
         case .accessibilityMissing:
             statusItemController.show()
             Task { await model.handleHotkey(.accessibilityMissing) }

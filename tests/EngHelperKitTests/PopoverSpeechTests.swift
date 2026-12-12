@@ -203,4 +203,25 @@ final class SpySpeaker: Speaking {
 
         #expect(speaker.calls.isEmpty)
     }
+
+    // A Select-All over a huge document must not tokenize and enqueue
+    // megabytes on the main actor: speech input is capped.
+    @Test func testSpeakSelectionCapsVeryLongText() {
+        let model = makeModel(.fail(URLError(.badURL)))
+        let text = String(
+            repeating: "The rain had stopped falling at last. ",
+            count: 10_000
+        )
+
+        model.speakSelection(text)
+
+        guard case let .sequence(sentences) = speaker.calls.first,
+              speaker.calls.count == 1 else {
+            Issue.record("expected one sequence, got \(speaker.calls)")
+            return
+        }
+        let spoken = sentences.reduce(0) { $0 + $1.count }
+        #expect(spoken <= PopoverModel.maxSpokenCharacters)
+        #expect(sentences.count >= 2)
+    }
 }

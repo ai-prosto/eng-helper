@@ -22,9 +22,14 @@ final class SpeakSelectionService: NSObject {
         userData: String?,
         error: AutoreleasingUnsafeMutablePointer<NSString>
     ) {
-        // Blank text is the model's case to ignore; a pasteboard with
-        // no string at all (an image selection) has nothing to say.
-        guard let text = pasteboard.string(forType: .string) else { return }
+        // Blank text is the model's case to ignore. A pasteboard with
+        // no string at all (an image selection, a failed promise) must
+        // not fail in silence — that reads as a broken menu item, the
+        // same reasoning as the hotkey's beep on an empty capture.
+        guard let text = pasteboard.string(forType: .string) else {
+            NSSound.beep()
+            return
+        }
         speak(text)
     }
 }

@@ -8,10 +8,15 @@ open /Applications/EngHelper.app
 ```
 
 The system scans `/Applications` for `NSServices` entries; the item
-appears after the app has been installed and launched once. If it does
-not show up, check it is enabled in *System Settings → Keyboard →
-Keyboard Shortcuts… → Services → Text* (new items are usually on by
-default), and log out and back in as a last resort.
+appears after the app has been installed and launched once
+(`make-app.sh` quits a running old copy itself). If it does not show
+up:
+
+1. Check it is enabled in *System Settings → Keyboard → Keyboard
+   Shortcuts… → Services → Text* (new items are usually on by default).
+2. Force a rescan of the services cache:
+   `/System/Library/CoreServices/pbs -update`, then reopen the menu.
+3. Log out and back in as a last resort.
 
 ## The item appears for text selections
 

@@ -102,7 +102,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         speakService = service
         NSApp.servicesProvider = service
-        NSUpdateDynamicServices()
+        // Refreshing the system's services cache matters only where an
+        // NSServices entry exists — a bare `swift run` binary has none,
+        // so it should not flush the cache on every start.
+        if Bundle.main.bundleIdentifier != nil {
+            NSUpdateDynamicServices()
+        }
     }
 
     /// Review reminders need `UNUserNotificationCenter`, which traps

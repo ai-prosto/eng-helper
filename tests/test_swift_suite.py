@@ -70,6 +70,7 @@ REQUIRED_TESTS = [
     "testReadAloudWithBlankTextSpeaksNothing",
     "testSpeakSelectionSpeaksSentencesAndSavesNothing",
     "testSpeakSelectionWithBlankTextSpeaksNothing",
+    "testSpeakSelectionCapsVeryLongText",
     "testStaleLookupSpeaksNothing",
     "testPopoverCloseSilencesInFlightLookup",
     # Review state and the quiz's store write path

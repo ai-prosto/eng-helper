@@ -184,8 +184,15 @@ public final class PopoverModel: ObservableObject {
         speak(text: text)
     }
 
+    /// Speech input is bounded: splitting runs on the main actor, and
+    /// the Services item puts a Select-All over a book-length document
+    /// one click away. Ten thousand characters is already ten-plus
+    /// minutes of listening; a mid-sentence cut at the cap is fine for
+    /// a safety valve.
+    public static let maxSpokenCharacters = 10_000
+
     private func speak(text: String) {
-        let sentences = SentenceSplitter.split(text)
+        let sentences = SentenceSplitter.split(String(text.prefix(Self.maxSpokenCharacters)))
         guard !sentences.isEmpty else { return }
         speaker?.speakSequence(sentences)
     }

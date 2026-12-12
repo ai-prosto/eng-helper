@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var quiz: QuizModel?
     private var hotKeyMonitor: HotKeyMonitor?
     private var reminderCoordinator: ReviewReminderCoordinator?
+    // `NSApp.servicesProvider` does not retain its provider.
+    private var speakService: SpeakSelectionService?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // The notification delegate must be in place before launching
@@ -47,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.handleSpeakHotkey()
                 },
             ])
+            setUpSpeakService(model: model)
             setUpReviewReminders(store: store)
         } catch {
             // An .accessory app is never active at launch; without
@@ -85,6 +88,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .accessibilityMissing:
             statusItemController.show()
             Task { await model.handleHotkey(.accessibilityMissing) }
+        }
+    }
+
+    /// The "Speak with EngHelper" Services item: the same speech path
+    /// as `⌥⇧S`, but the system hands the selection over itself, so it
+    /// works without the Accessibility grant. The menu item exists only
+    /// when the `NSServices` entry of the real bundle is registered;
+    /// setting the provider without one is harmless.
+    private func setUpSpeakService(model: PopoverModel) {
+        let service = SpeakSelectionService { [weak model] text in
+            model?.speakSelection(text)
+        }
+        speakService = service
+        NSApp.servicesProvider = service
+        // Refreshing the system's services cache matters only where an
+        // NSServices entry exists — a bare `swift run` binary has none,
+        // so it should not flush the cache on every start.
+        if Bundle.main.bundleIdentifier != nil {
+            NSUpdateDynamicServices()
         }
     }
 

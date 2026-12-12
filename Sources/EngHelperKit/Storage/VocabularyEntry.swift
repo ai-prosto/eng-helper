@@ -21,6 +21,11 @@ public struct VocabularyEntry: Equatable, Codable, Sendable {
     public let streak: Int
     public let masteredAt: Date?
     public let lastReviewedAt: Date?
+    /// Plausible-but-wrong glosses generated for this word, used as
+    /// extra quiz distractors while the vocabulary is too small to
+    /// supply enough real ones. Empty until (and unless) a generator
+    /// has run for the word.
+    public let llmDistractors: [String]
 
     public init(
         word: String,
@@ -30,7 +35,8 @@ public struct VocabularyEntry: Equatable, Codable, Sendable {
         addedAt: Date,
         streak: Int = 0,
         masteredAt: Date? = nil,
-        lastReviewedAt: Date? = nil
+        lastReviewedAt: Date? = nil,
+        llmDistractors: [String] = []
     ) {
         self.word = word
         self.ipa = ipa
@@ -42,6 +48,7 @@ public struct VocabularyEntry: Equatable, Codable, Sendable {
         self.streak = streak
         self.masteredAt = masteredAt.map(Self.wholeSecond)
         self.lastReviewedAt = lastReviewedAt.map(Self.wholeSecond)
+        self.llmDistractors = llmDistractors
     }
 
     public init(card: WordCard, addedAt: Date) {
@@ -64,7 +71,10 @@ public struct VocabularyEntry: Equatable, Codable, Sendable {
             addedAt: try container.decode(Date.self, forKey: .addedAt),
             streak: try container.decodeIfPresent(Int.self, forKey: .streak) ?? 0,
             masteredAt: try container.decodeIfPresent(Date.self, forKey: .masteredAt),
-            lastReviewedAt: try container.decodeIfPresent(Date.self, forKey: .lastReviewedAt)
+            lastReviewedAt: try container.decodeIfPresent(Date.self, forKey: .lastReviewedAt),
+            llmDistractors: try container.decodeIfPresent(
+                [String].self, forKey: .llmDistractors
+            ) ?? []
         )
     }
 
@@ -101,7 +111,23 @@ public struct VocabularyEntry: Equatable, Codable, Sendable {
             addedAt: addedAt,
             streak: newStreak,
             masteredAt: newMasteredAt,
-            lastReviewedAt: date
+            lastReviewedAt: date,
+            llmDistractors: llmDistractors
+        )
+    }
+
+    /// The same entry with generated distractors attached.
+    public func withLLMDistractors(_ distractors: [String]) -> VocabularyEntry {
+        VocabularyEntry(
+            word: word,
+            ipa: ipa,
+            gloss: gloss,
+            meanings: meanings,
+            addedAt: addedAt,
+            streak: streak,
+            masteredAt: masteredAt,
+            lastReviewedAt: lastReviewedAt,
+            llmDistractors: distractors
         )
     }
 

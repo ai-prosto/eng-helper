@@ -114,6 +114,49 @@ struct SeededGenerator: RandomNumberGenerator {
         #expect(questions.first?.options.count == 4)
     }
 
+    // Generated distractors make a tiny vocabulary quizzable: a single
+    // saved word with three llmDistractors gets a full question.
+    @Test func testLLMDistractorsFillSmallVocabulary() {
+        let lone = [makeEntry(
+            "fresh",
+            addedAt: 1_700_000_000,
+            llmDistractors: ["Wrong a.", "Wrong b.", "Wrong c."]
+        )]
+        var rng = SeededGenerator(seed: 5)
+
+        let questions = QuizEngine.build(from: lone, using: &rng)
+
+        #expect(questions.map(\.word) == ["fresh"])
+        let question = questions[0]
+        #expect(Set(question.options) == Set([
+            "Gloss of fresh.", "Wrong a.", "Wrong b.", "Wrong c.",
+        ]))
+        #expect(question.options[question.correctIndex] == "Gloss of fresh.")
+    }
+
+    // A generated distractor that collides with the right answer or a
+    // vocabulary gloss is dropped, never duplicated into the options.
+    @Test func testLLMDistractorsNeverDuplicateGlosses() throws {
+        let entries = [
+            makeEntry(
+                "fresh",
+                gloss: "Newly made.",
+                addedAt: 1_700_000_000,
+                llmDistractors: ["NEWLY MADE.", "Gloss of other.", "Wrong a.", "Wrong b."]
+            ),
+            makeEntry("other", addedAt: 1_690_000_000),
+        ]
+        var rng = SeededGenerator(seed: 6)
+
+        let questions = QuizEngine.build(from: entries, using: &rng)
+
+        let fresh = questions.first { $0.word == "fresh" }
+        let options = try #require(fresh).options
+        #expect(Set(options) == Set([
+            "Newly made.", "Gloss of other.", "Wrong a.", "Wrong b.",
+        ]))
+    }
+
     // The same seed builds the same session: all randomness flows
     // through the injected generator.
     @Test func testSeededGeneratorGivesDeterministicQuiz() {

@@ -27,10 +27,11 @@ public enum QuizEngine {
     /// `VocabularyStore.entries()` returns it.
     ///
     /// Distractors are glosses of other saved words — mastered ones
-    /// included — deduplicated ignoring case and never equal to the
-    /// right answer. A word whose distractor pool is smaller than
-    /// three gets no question, so a tiny vocabulary yields an empty
-    /// session (LLM-generated distractors are a later feature).
+    /// included — plus the word's own generated `llmDistractors`, all
+    /// deduplicated ignoring case and never equal to the right answer.
+    /// A word whose combined pool is still smaller than three gets no
+    /// question, so a tiny vocabulary with no generated distractors
+    /// yields an empty session.
     public static func build(
         from entries: [VocabularyEntry],
         size: Int = sessionSize,
@@ -53,6 +54,10 @@ public enum QuizEngine {
         where other.word.vocabularyKey != entry.word.vocabularyKey {
             guard seen.insert(other.gloss.vocabularyKey).inserted else { continue }
             pool.append(other.gloss)
+        }
+        for distractor in entry.llmDistractors {
+            guard seen.insert(distractor.vocabularyKey).inserted else { continue }
+            pool.append(distractor)
         }
         guard pool.count >= optionCount - 1 else { return nil }
 

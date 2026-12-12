@@ -61,6 +61,19 @@ public enum VocabularyMerge {
         imported: VocabularyEntry
     ) -> VocabularyEntry {
         let cardSide = imported.activityAt > local.activityAt ? imported : local
+        let otherSide = cardSide == imported ? local : imported
+
+        // Distractors describe the card's gloss, so they travel with
+        // the card. The other side's set fills in only when the card
+        // side has none and both sides gloss the word the same way —
+        // distractors for a different gloss could contradict it.
+        let llmDistractors: [String]
+        if cardSide.llmDistractors.isEmpty,
+           local.gloss.vocabularyKey == imported.gloss.vocabularyKey {
+            llmDistractors = otherSide.llmDistractors
+        } else {
+            llmDistractors = cardSide.llmDistractors
+        }
 
         let masteredAt: Date?
         switch (local.masteredAt, imported.masteredAt) {
@@ -86,7 +99,8 @@ public enum VocabularyMerge {
             addedAt: min(local.addedAt, imported.addedAt),
             streak: max(local.streak, imported.streak),
             masteredAt: masteredAt,
-            lastReviewedAt: lastReviewedAt
+            lastReviewedAt: lastReviewedAt,
+            llmDistractors: llmDistractors
         )
     }
 }

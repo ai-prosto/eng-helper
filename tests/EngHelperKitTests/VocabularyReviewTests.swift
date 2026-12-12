@@ -52,6 +52,26 @@ import Testing
         #expect(entry.masteredAt == nil)
         #expect(entry.lastReviewedAt == nil)
         #expect(!entry.isMastered)
+        #expect(entry.llmDistractors.isEmpty)
+    }
+
+    // Generated distractors persist through disk and survive quiz
+    // answers unchanged.
+    @Test func testLLMDistractorsRoundTripAndSurviveAnswers() throws {
+        try store.save(makeCard("bank"), at: Date(timeIntervalSince1970: 1_700_000_000))
+        let distractors = ["Wrong a.", "Wrong b.", "Wrong c."]
+        let updated = try #require(
+            try store.update(word: "bank") { $0.withLLMDistractors(distractors) }
+        )
+        #expect(updated.llmDistractors == distractors)
+
+        let reloaded = try #require(try VocabularyStore(folderURL: folder).entries().first)
+        #expect(reloaded.llmDistractors == distractors)
+
+        let answered = reloaded.answering(
+            correct: true, at: Date(timeIntervalSince1970: 1_700_100_000)
+        )
+        #expect(answered.llmDistractors == distractors)
     }
 
     // The review fields survive the disk round trip unchanged.

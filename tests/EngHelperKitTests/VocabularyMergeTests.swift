@@ -10,7 +10,8 @@ func makeEntry(
     addedAt: TimeInterval,
     streak: Int = 0,
     masteredAt: TimeInterval? = nil,
-    lastReviewedAt: TimeInterval? = nil
+    lastReviewedAt: TimeInterval? = nil,
+    llmDistractors: [String] = []
 ) -> VocabularyEntry {
     VocabularyEntry(
         word: word,
@@ -24,7 +25,8 @@ func makeEntry(
         addedAt: Date(timeIntervalSince1970: addedAt),
         streak: streak,
         masteredAt: masteredAt.map(Date.init(timeIntervalSince1970:)),
-        lastReviewedAt: lastReviewedAt.map(Date.init(timeIntervalSince1970:))
+        lastReviewedAt: lastReviewedAt.map(Date.init(timeIntervalSince1970:)),
+        llmDistractors: llmDistractors
     )
 }
 
@@ -121,6 +123,51 @@ func makeEntry(
         #expect(merged.word == "Bank")
         #expect(merged.gloss == "Fresh imported gloss.")
         #expect(merged.addedAt == Date(timeIntervalSince1970: 1_700_000_000))
+    }
+
+    // Generated distractors travel with the card side; the other
+    // side's set fills in only when the card side has none and both
+    // sides agree on the gloss.
+    @Test func testMergeDistractorsFollowCardOrFillIn() {
+        // Card side (imported, fresher) has its own distractors: kept.
+        let localWithOld = makeEntry(
+            "bank", gloss: "Money house.", addedAt: 1_700_000_000,
+            lastReviewedAt: 1_700_100_000, llmDistractors: ["Old a.", "Old b.", "Old c."]
+        )
+        let importedFresh = makeEntry(
+            "bank", gloss: "River edge.", addedAt: 1_700_000_000,
+            lastReviewedAt: 1_700_200_000, llmDistractors: ["New a.", "New b.", "New c."]
+        )
+        let (kept, _) = VocabularyMerge.merge(local: [localWithOld], imported: [importedFresh])
+        #expect(kept[0].llmDistractors == ["New a.", "New b.", "New c."])
+
+        // Card side empty, same gloss on both sides: the other side's
+        // distractors fill in.
+        let localFilled = makeEntry(
+            "shore", gloss: "Land by water.", addedAt: 1_700_000_000,
+            llmDistractors: ["Wrong a.", "Wrong b.", "Wrong c."]
+        )
+        let importedEmpty = makeEntry(
+            "shore", gloss: "Land by water.", addedAt: 1_700_000_000,
+            lastReviewedAt: 1_700_200_000
+        )
+        let (filled, _) = VocabularyMerge.merge(local: [localFilled], imported: [importedEmpty])
+        #expect(filled[0].llmDistractors == ["Wrong a.", "Wrong b.", "Wrong c."])
+
+        // Card side empty and the glosses differ: foreign distractors
+        // could contradict the kept gloss, so none carry over.
+        let localOtherGloss = makeEntry(
+            "pitch", gloss: "A throw.", addedAt: 1_700_000_000,
+            llmDistractors: ["Wrong a.", "Wrong b.", "Wrong c."]
+        )
+        let importedOtherGloss = makeEntry(
+            "pitch", gloss: "Black tar.", addedAt: 1_700_000_000,
+            lastReviewedAt: 1_700_200_000
+        )
+        let (dropped, _) = VocabularyMerge.merge(
+            local: [localOtherGloss], imported: [importedOtherGloss]
+        )
+        #expect(dropped[0].llmDistractors.isEmpty)
     }
 
     // Matching ignores case, and an import identical to the local

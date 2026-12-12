@@ -26,8 +26,13 @@ a simple streak-based repetition routine.
   *System Settings → Accessibility → Spoken Content* for better quality.
 
 ### Review quiz
+- **Three times a day** (09:00, 14:00, 20:00) a system notification
+  reminds you: *Time to review — N words waiting*. Clicking it opens
+  the quiz. Only one reminder is ever pending, so sessions missed while
+  the Mac slept collapse into a single notification; with nothing left
+  to review, no reminder fires.
 - The **Review** tab in the popover quizzes you on the 10 most recently
-  added active words.
+  added active words — with or without the reminder.
 - Each question shows a word (spoken aloud, replayable) and **4 glosses**;
   pick the right one. Wrong options are glosses of other words in your
   own vocabulary, so you need a handful of saved words before the first
@@ -97,7 +102,9 @@ Scripts/make-app.sh         # release → build/EngHelper.app → /Applications
 ```
 
 The app is ad-hoc signed so the Accessibility grant (needed for `⌥⇧D`
-selection capture) persists across rebuilds.
+selection capture) persists across rebuilds. On first launch it also
+asks for Notification permission, used by the review reminders; both
+need the real bundle, so a bare `swift run` binary has neither.
 
 ### Tests
 
@@ -121,7 +128,7 @@ explicitly. Manual checklists for the UI-only behaviours live in
 2. ~~Global hotkey and selected-text capture~~ ✅
 3. ~~Quiz engine and repetition rules~~ ✅
 4. ~~Vocabulary export / import with merge~~ ✅
-5. Scheduled review notifications (3×/day, missed sessions collapse)
+5. ~~Scheduled review notifications (3×/day, missed sessions collapse)~~ ✅
 6. `⌥⇧S` hotkey + Services menu item to speak selected text
 7. LLM-generated distractors for small vocabularies; richer glosses
 8. Settings (hotkeys, voice, review times, quiz size); stats view

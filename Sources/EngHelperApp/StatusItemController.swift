@@ -10,6 +10,10 @@ final class StatusItemController: NSObject {
     private let statusItem: NSStatusItem
     private let popover: NSPopover
     private let model: PopoverModel
+    /// Fires after every close — the review reminder re-aims there,
+    /// since a closing popover is when the vocabulary may just have
+    /// changed (lookups, quiz answers, imports).
+    var onPopoverClosed: (() -> Void)?
 
     init(model: PopoverModel, quiz: QuizModel) {
         self.model = model
@@ -62,5 +66,6 @@ final class StatusItemController: NSObject {
 extension StatusItemController: NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         model.popoverClosed()
+        onPopoverClosed?()
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import EngHelperKit
+import UserNotifications
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -7,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: PopoverModel?
     private var quiz: QuizModel?
     private var hotKeyMonitor: HotKeyMonitor?
+    private var reminderCoordinator: ReviewReminderCoordinator?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
@@ -31,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotKeyMonitor = HotKeyMonitor { [weak self] in
                 self?.handleHotkey()
             }
+            setUpReviewReminders(store: store)
         } catch {
             // An .accessory app is never active at launch; without
             // this the alert can open behind other apps.
@@ -48,5 +51,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let capture = SelectionReader.capture()
         statusItemController.show()
         Task { await model.handleHotkey(capture) }
+    }
+
+    /// Review reminders need `UNUserNotificationCenter`, which traps
+    /// without a real bundle — so a bare `swift run` binary simply has
+    /// no notifications, while the `make-app.sh` bundle does. The
+    /// pending reminder re-aims on every event that can change the
+    /// vocabulary: launch, popover close, a notification firing.
+    private func setUpReviewReminders(store: VocabularyStore) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+
+        let reminder = UserNotificationReminder()
+        reminder.requestAuthorization()
+        let coordinator = ReviewReminderCoordinator(store: store, reminder: reminder)
+        reminderCoordinator = coordinator
+
+        UNUserNotificationCenter.current().delegate = self
+        statusItemController?.onPopoverClosed = { [weak coordinator] in
+            coordinator?.refresh()
+        }
+        coordinator.refresh()
+    }
+
+    /// A tap on the reminder: open the popover on the Review tab with
+    /// a session running (unless one already is).
+    private func openReview() {
+        guard let model, let quiz, let statusItemController else { return }
+        model.zone = .review
+        switch quiz.phase {
+        case .question, .answered:
+            break // keep the session that is already underway
+        default:
+            quiz.start()
+        }
+        statusItemController.show()
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        // The menu bar app is always "running", so without this the
+        // banner would be suppressed; firing also means it is time to
+        // aim the next reminder.
+        completionHandler([.banner, .sound])
+        Task { @MainActor [weak self] in
+            self?.reminderCoordinator?.refresh()
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        Task { @MainActor [weak self] in
+            self?.openReview()
+            self?.reminderCoordinator?.refresh()
+            completionHandler()
+        }
     }
 }

@@ -30,11 +30,11 @@ grant flow; `⌥⇧S` shares it).
 
 - [ ] PASS
 
-## No selection — nothing happens
+## No selection — one beep, nothing else
 
 1. Click into an empty spot so nothing is selected.
 2. Press `⌥⇧S`.
-3. **Expect:** silence; no popover, no error.
+3. **Expect:** a single system beep; no popover, no speech, no error.
 
 - [ ] PASS
 
